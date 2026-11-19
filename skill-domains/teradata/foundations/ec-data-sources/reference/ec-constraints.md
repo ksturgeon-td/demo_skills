@@ -83,7 +83,7 @@ GROUP BY 1;
 
 -- Add bytes to the target database (2nd argument is bytes TO ADD, not total;
 -- must not exceed TD_PARENT headroom — Failure 3541 in :msg means exceeded)
--- Run via execute_query so :msg is returned
+-- Use a SQL execution tool that returns the :msg output parameter
 CALL TD_GLOBAL.ChangeSpace('<db_name>', <bytes_to_add>, :msg);
 -- Always read :msg — failure appears as text in the output variable
 -- Confirm:

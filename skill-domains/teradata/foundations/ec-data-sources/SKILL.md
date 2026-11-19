@@ -342,7 +342,7 @@ FROM DBC.DiskSpaceV
 WHERE DatabaseName = 'TD_PARENT'
 GROUP BY 1;
 
--- Add bytes — must not exceed parent headroom; run via execute_query so :msg is returned
+-- Add bytes — must not exceed parent headroom; use a SQL execution tool that returns the :msg output parameter
 CALL TD_GLOBAL.ChangeSpace('<db_name>', <bytes_to_add>, :msg);
 -- Always read :msg — failure appears inside it (e.g. "Failure 3541 ... invalid")
 -- If ChangeSpace fails, reduce <bytes_to_add> to stay within TD_PARENT headroom
