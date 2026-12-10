@@ -1,6 +1,6 @@
 ---
 name: fabric-sql
-description: Translates ANSI SQL to Teradata Fabric SQL — routes queries across foreign servers (PostgreSQL, Oracle, BigQuery, Hive, Teradata, and more). Covers table addressing, pushdown rules, pass-through queries, the read-only validation gate, and execution lifecycle.
+description: Query and explore data in Teradata Fabric foreign servers, including the primary EDW (often called "Active Compute") plus PostgreSQL, Oracle, BigQuery, Hive, and other systems. Use to list what's in a foreign server, translate ANSI or other-dialect SQL to Fabric SQL, write pass-through queries, or debug Fabric query failures. Covers table addressing, pushdown rules, the read-only validation gate, and execution lifecycle.
 ---
 
 # ANSI SQL to Fabric SQL
@@ -24,6 +24,12 @@ has a worked example. Example statements are labelled:
 > returns `not_implemented` and no table matches, so until it is, take table references
 > from your user rather than guessing them.
 
+**Vocabulary.** Users on an Elastic Compute instance may call the primary Teradata EDW their
+"Active Compute", "the EDW", or "the warehouse". In this context that always means a Fabric
+foreign server. It is not the EC instance's local storage or an object store. The server may not
+be Teradata-typed, so if more than one foreign server exists, ask the user which one they mean
+(see `ec-data-sources` Step 2 for how to list them).
+
 **Tool naming.** Tools are named here in bare form (for example `execute_fabric_sql`). When
 you reach this service through a gateway, every tool name carries a prefix of the form
 `{targetName}___{toolName}` — three underscores, for example
@@ -36,6 +42,7 @@ you reach this service through a gateway, every tool name carries a prefix of th
 
 Invoke this skill when a user asks to:
 - Query data through a Teradata Fabric service
+- Explore or list what data is available in their Active Compute / EDW or another foreign server (for example, "what data do I have in my Active Compute?")
 - Write or fix Fabric SQL targeting foreign servers
 - Translate existing SQL (PostgreSQL, Oracle, BigQuery, etc.) to run through Fabric
 - Understand why a Fabric SQL query failed or returned unexpected results
@@ -66,6 +73,12 @@ Ask once, early: *"Would you like me to explain the SQL as we go, or just show y
    natural-language question. Each match returns `foreignServer`, `database`, `table`, a
    ready-to-use `tableReference` in the form `database.table@foreign_server`, and the
    columns with their reported types (how to read them: §4). Never guess a foreign server.
+   - **If `get_schema_details` returns `not_implemented`** (current state), get the server
+     name from the user or list candidates from `DBC.ServerV` and ask which one they mean.
+     To browse what the server holds, try a read-only query against its dictionary views, for
+     example `SELECT DatabaseName, TableName FROM DBC.TablesV@<server>` (verified against a
+     Teradata EDW foreign server). This works only where the remote system exposes Teradata
+     dictionary views; if it errors, ask the user for table references instead.
 2. **Rewrite each table reference** with its foreign server (§2).
 3. **Check pushdown** (§3) so work stays on the remote engine.
 4. **Check data types, dates and time zones** (§4, §5) and **rewrite dialect differences**

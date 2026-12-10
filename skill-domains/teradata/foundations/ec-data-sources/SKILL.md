@@ -1,9 +1,9 @@
 ---
 name: ec-data-sources
-description: Self-service data source setup and data discovery on Teradata Elastic Compute. Guides users through role detection, auth objects, datalakes, foreign tables, views, and access grants based on their EC role (TD_ACCESS, TD_CREATOR, TD_ADMIN).
+description: Self-service data source setup and data discovery on Teradata Elastic Compute. Use when a user asks what data they have or can access (including their Active Compute / EDW, local storage, datalakes, or object store), or wants to connect, set up, or grant access to data sources. Guides role detection, auth objects, datalakes, foreign tables, views, and grants by EC role (TD_ACCESS, TD_CREATOR, TD_ADMIN). Clarifies ambiguous terms like "block storage".
 ---
 
-# Elastic Compute Setup Skill
+# Elastic Compute Data Sources
 
 ## Purpose
 
@@ -15,6 +15,30 @@ Teradata SQL analytics corpus.
 This skill does NOT generate analytics SQL. Once data sources are configured, delegate to
 `get_syntax_help(topic="open-table-format")`, `get_syntax_help(topic="object-store")`, or
 the broader corpus for query and analytics patterns.
+
+---
+
+## Vocabulary and Ambiguous Phrases
+
+**"Active Compute" = the EDW.** Users may call the primary Teradata EDW their "Active Compute",
+"the EDW", "the warehouse", or "my main system". When they are connected to an Elastic Compute
+instance, all of these mean the EDW reachable through a **Fabric foreign server**. They do not mean
+the EC instance's own storage, and they are not a datalake or object store. Use the user's own
+term when replying. To explore or query the EDW, follow "Foreign servers" in Step 2 and hand off
+to the `fabric-sql` skill.
+
+**"What's in my block storage?" is ambiguous.** It can mean:
+- **(a) Local EC storage** — the instance's own small PERM and spool, holding local databases.
+- **(b) The EDW / Active Compute** — the user may be contrasting it with object storage.
+
+Ask one short question: *"Do you mean the data stored locally on this Elastic Compute instance, or
+the data in your Active Compute (EDW)?"*
+- **(a)** → list local databases and tables (`DBC.TablesV`) and PERM usage (`DBC.DiskSpaceV`),
+  and note that PERM tables do not survive a provisioning cycle.
+- **(b)** → run foreign-server discovery (Step 2) and hand off to `fabric-sql`.
+
+Object store (S3 / ADLS / GCS, NOS, OTF) is not block storage. If the answer is still unclear after
+one question, show (a) and (b) briefly and let the user choose.
 
 ---
 
@@ -40,7 +64,7 @@ Invoke this skill when a user on an Elastic Compute instance asks to:
 - Connect to their data (Iceberg, Delta Lake, S3, Azure ADLS, GCS, etc.)
 - Set up access to an OTF catalog or object store
 - Create database objects on Elastic Compute
-- Understand what data sources are available to them
+- Understand what data sources are available to them, including "what data do I have in my Active Compute / EDW?" or "what's in my block storage?" (see Vocabulary above)
 - Grant other users access to data sources
 
 ---
@@ -89,7 +113,7 @@ WHERE u.Grantee = '<username>';
 
 ---
 
-## Step 2 — Discover Existing Data Sources (All Roles)
+## Step 2 — Discover Existing Data Sources: Datalakes, Foreign Servers, Global Databases (All Roles)
 
 Run these discovery queries for all users — before setup, before troubleshooting, and whenever
 the user asks what data is available. Even curators and admins benefit from knowing what already
@@ -112,6 +136,21 @@ Once you have a datalake name, get its full DDL (including auth names and catalo
 ```sql
 SHOW DATALAKE <datalake_name>;
 ```
+
+**Foreign servers (including the EDW / Active Compute):**
+
+Non-OTF rows in `DBC.ServerV` are Fabric foreign servers; the EDW is one of them. Server type is
+not reliably recorded, so **do not guess which one is the EDW — list the candidates and ask the
+user which server they mean.** To help them choose, you can inspect a candidate:
+
+```sql
+HELP FOREIGN SERVER <server_name>;
+-- Returns the foreign server DDL, including a link name. The link name may hint at the
+-- system type, but it is user-defined and not authoritative.
+```
+
+Once the user confirms the server, load the `fabric-sql` skill to browse and query it
+(`database.table@<server_name>`). Do not try to query the EDW with datalake three-part notation.
 
 **Secondary — DBC.DatalakeInfoV (may raise Error 3523 on some systems):**
 
